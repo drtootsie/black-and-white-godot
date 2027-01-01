@@ -7,6 +7,6 @@ Inspired by *Black & White*.
 - [x] **Gamepad-First InputMap & Autoloads:** Controller + keyboard actions (`move_*`, `action_*`, `pause`), `GameState`, `AudioManager`, and headless `test_runner.gd`.
 
 ## 2. Core Gameplay & Polish Bolts
-- [ ] **Controller-First God Hand:** 3D cursor grab/throw for villagers, trees, rocks, fish, and grain.
+- [x] **Controller-First God Hand:** 3D cursor grab/throw for villagers, trees, rocks, fish, and grain.
 - [ ] **Trainable Creature Companion:** Pet/slap reinforcement learning, creature traits, and good/evil alignment.
 - [ ] **Miracles & Totem Worship:** Radial miracle wheel, stick gestures, and village belief generation.

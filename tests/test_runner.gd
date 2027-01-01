@@ -1,5 +1,9 @@
 extends SceneTree
 
+const GrabbableEntityScript = preload("res://scripts/grabbable_entity.gd")
+const GodHandScript = preload("res://scripts/god_hand.gd")
+const GameWorld3DScript = preload("res://scripts/game_world_3d.gd")
+
 var passed: int = 0
 var failed: int = 0
 
@@ -9,6 +13,11 @@ func _initialize() -> void:
 		"test_autoloads",
 		"test_input_actions",
 		"test_main_scene_instantiates",
+		"test_god_hand_entity_types",
+		"test_god_hand_cursor_movement",
+		"test_god_hand_grab_and_drop",
+		"test_god_hand_throw_physics",
+		"test_god_hand_world_spawns_all_types",
 	]:
 		if call(t) != true:
 			failed += 1
@@ -44,4 +53,74 @@ func test_main_scene_instantiates() -> bool:
 	root.add_child(inst)
 	assert_true(inst != null, "main.tscn instantiates")
 	inst.queue_free()
+	return true
+
+func test_god_hand_entity_types() -> bool:
+	var types: Array[int] = [
+		GrabbableEntityScript.EntityType.VILLAGER,
+		GrabbableEntityScript.EntityType.TREE,
+		GrabbableEntityScript.EntityType.ROCK,
+		GrabbableEntityScript.EntityType.FISH,
+		GrabbableEntityScript.EntityType.GRAIN,
+	]
+	for t: int in types:
+		var ent := GrabbableEntityScript.new()
+		ent.configure(t)
+		assert_true(ent.mass_kg > 0.0, "Entity type %d has positive mass" % t)
+		ent.free()
+	return true
+
+func test_god_hand_cursor_movement() -> bool:
+	var hand := GodHandScript.new()
+	hand.position = Vector3.ZERO
+	hand.move_cursor(Vector2(1.0, 0.0), 0.5, false)
+	assert_true(hand.position.x > 5.0, "GodHand moves right with stick input")
+	hand.move_cursor(Vector2(1.0, 0.0), 10.0, true)
+	assert_true(is_equal_approx(hand.position.x, hand.arena_half_extent), "GodHand clamps to arena bounds")
+	hand.free()
+	return true
+
+func test_god_hand_grab_and_drop() -> bool:
+	var hand := GodHandScript.new()
+	var ent := GrabbableEntityScript.new()
+	ent.configure(GrabbableEntityScript.EntityType.GRAIN, "Test Grain")
+	ent.position = Vector3(1.0, 0.0, 0.0)
+	var list: Array = [ent]
+	var found: GrabbableEntityScript = hand.find_nearest_grabbable(list)
+	assert_true(found == ent, "GodHand finds nearest grabbable within radius")
+	assert_true(hand.try_grab(found), "GodHand grabs target")
+	assert_true(ent.is_grabbed and hand.held_entity == ent, "Held entity state set")
+	hand.move_cursor(Vector2(0.0, 1.0), 0.25, false)
+	assert_true(is_equal_approx(ent.position.z, hand.position.z), "Held entity follows cursor")
+	var dropped: GrabbableEntityScript = hand.release_held()
+	assert_true(dropped == ent and not ent.is_grabbed and hand.held_entity == null, "Release drops held entity")
+	ent.free()
+	hand.free()
+	return true
+
+func test_god_hand_throw_physics() -> bool:
+	var hand := GodHandScript.new()
+	var fish := GrabbableEntityScript.new()
+	fish.configure(GrabbableEntityScript.EntityType.FISH, "Trout")
+	fish.position = Vector3.ZERO
+	hand.try_grab(fish)
+	var thrown: GrabbableEntityScript = hand.throw_held(Vector3(1.0, 0.0, 0.0), 12.0)
+	assert_true(thrown == fish and fish.times_thrown == 1, "Throw increments times_thrown")
+	assert_true(fish.velocity.x > 10.0 and fish.velocity.y > 5.0, "Throw imparts arc velocity")
+	for i: int in range(120):
+		fish.step_physics(0.05)
+	assert_true(fish.is_grounded and is_equal_approx(fish.position.y, 0.0), "Thrown entity settles back on ground")
+	fish.free()
+	hand.free()
+	return true
+
+func test_god_hand_world_spawns_all_types() -> bool:
+	var world := GameWorld3DScript.new()
+	root.add_child(world)
+	var seen: Dictionary = {}
+	for ent in world.entities:
+		seen[int(ent.entity_type)] = true
+	assert_true(seen.size() == 5, "GameWorld3D spawns all 5 grabbable entity types")
+	assert_true(world.god_hand != null, "GameWorld3D creates GodHand")
+	world.queue_free()
 	return true
