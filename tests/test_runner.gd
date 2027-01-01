@@ -1,5 +1,7 @@
 extends SceneTree
 
+const CreatureCompanionScript = preload("res://scripts/creature_companion.gd")
+const CreatureSandboxScript = preload("res://scripts/creature_sandbox.gd")
 const GrabbableEntityScript = preload("res://scripts/grabbable_entity.gd")
 const GodHandScript = preload("res://scripts/god_hand.gd")
 const GameWorld3DScript = preload("res://scripts/game_world_3d.gd")
@@ -13,6 +15,11 @@ func _initialize() -> void:
 		"test_autoloads",
 		"test_input_actions",
 		"test_main_scene_instantiates",
+		"test_creature_initial_traits_and_alignment",
+		"test_creature_pet_reinforcement",
+		"test_creature_slap_reinforcement",
+		"test_creature_behavior_selection_adapts",
+		"test_creature_sandbox_actions",
 		"test_god_hand_entity_types",
 		"test_god_hand_cursor_movement",
 		"test_god_hand_grab_and_drop",
@@ -53,6 +60,57 @@ func test_main_scene_instantiates() -> bool:
 	root.add_child(inst)
 	assert_true(inst != null, "main.tscn instantiates")
 	inst.queue_free()
+	return true
+
+func test_creature_initial_traits_and_alignment() -> bool:
+	var c := CreatureCompanionScript.new()
+	assert_true(c.get_alignment_label() == "Neutral", "Creature starts Neutral")
+	assert_true(c.get_trait("empathy") >= 0.0 and c.get_trait("aggression") >= 0.0, "Creature traits initialized")
+	c.free()
+	return true
+
+func test_creature_pet_reinforcement() -> bool:
+	var c := CreatureCompanionScript.new()
+	var b: int = CreatureCompanionScript.BehaviorType.HELP_VILLAGER
+	var before_w: float = c.get_behavior_weight(b)
+	for i: int in range(3):
+		c.apply_reinforcement(true, b)
+	assert_true(c.get_behavior_weight(b) > before_w, "Petting increases behavior weight")
+	assert_true(c.alignment >= 0.25 and c.get_alignment_label() == "Good", "Petting shifts alignment to Good")
+	assert_true(c.get_trait("empathy") > 0.5, "Petting increases empathy trait")
+	c.free()
+	return true
+
+func test_creature_slap_reinforcement() -> bool:
+	var c := CreatureCompanionScript.new()
+	var b: int = CreatureCompanionScript.BehaviorType.THROW_ROCK
+	var before_w: float = c.get_behavior_weight(b)
+	for i: int in range(3):
+		c.apply_reinforcement(false, b)
+	assert_true(c.get_behavior_weight(b) < before_w, "Slapping decreases behavior weight")
+	assert_true(c.alignment <= -0.25 and c.get_alignment_label() == "Evil", "Slapping shifts alignment to Evil")
+	assert_true(c.get_trait("aggression") > 0.2, "Slapping increases aggression trait")
+	c.free()
+	return true
+
+func test_creature_behavior_selection_adapts() -> bool:
+	var c := CreatureCompanionScript.new()
+	var dance: int = CreatureCompanionScript.BehaviorType.DANCE
+	c.apply_reinforcement(true, dance)
+	c.apply_reinforcement(true, dance)
+	assert_true(c.choose_best_behavior() == dance, "Creature prefers reinforced behavior")
+	c.free()
+	return true
+
+func test_creature_sandbox_actions() -> bool:
+	var sb := CreatureSandboxScript.new()
+	root.add_child(sb)
+	sb.handle_trigger_behavior()
+	sb.handle_pet()
+	assert_true(sb.creature.training_history_count == 1, "Sandbox pet records training")
+	sb.handle_slap()
+	assert_true(sb.creature.training_history_count == 2, "Sandbox slap records training")
+	sb.queue_free()
 	return true
 
 func test_god_hand_entity_types() -> bool:
