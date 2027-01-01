@@ -9,4 +9,4 @@ Inspired by *Black & White*.
 ## 2. Core Gameplay & Polish Bolts
 - [ ] **Controller-First God Hand:** 3D cursor grab/throw for villagers, trees, rocks, fish, and grain.
 - [ ] **Trainable Creature Companion:** Pet/slap reinforcement learning, creature traits, and good/evil alignment.
-- [ ] **Miracles & Totem Worship:** Radial miracle wheel, stick gestures, and village belief generation.
+- [x] **Miracles & Totem Worship:** Radial miracle wheel, stick gestures, and village belief generation.
