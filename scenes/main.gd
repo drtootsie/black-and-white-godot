@@ -1,47 +1,49 @@
 extends Control
 
-@onready var _title_label: Label = Label.new()
-@onready var _status_label: Label = Label.new()
-@onready var _start_btn: Button = Button.new()
+const CreatureSandboxScript = preload("res://scripts/creature_sandbox.gd")
+
+var _sandbox: Node3D = null
+var _hud_label: Label = Label.new()
+var _status_label: Label = Label.new()
 
 func _ready() -> void:
-	var bg := ColorRect.new()
-	bg.color = Color("#0F172A")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	_sandbox = CreatureSandboxScript.new()
+	_sandbox.name = "CreatureSandbox"
+	_sandbox.status_updated.connect(_on_status_updated)
+	_sandbox.action_feedback.connect(_on_action_feedback)
+	add_child(_sandbox)
 
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	var top_bar := PanelContainer.new()
+	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	add_child(top_bar)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 18)
-	center.add_child(vbox)
+	top_bar.add_child(vbox)
 
-	_title_label.text = "Black & White Godot"
-	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_label.add_theme_font_size_override("font_size", 42)
-	vbox.add_child(_title_label)
+	_hud_label.text = "Black & White Godot — Creature Companion | Left Stick/WASD: Move | A/Space: Pet | B/E: Slap | X/Q: Perform Behavior"
+	_hud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(_hud_label)
 
-	var sub := Label.new()
-	sub.text = "Creature & Alignment God-Game — Black & White"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(sub)
-
-	_status_label.text = "Press A / Space to start run"
+	_status_label.text = "Kibo is Neutral (0.00) | Press X/Q to trigger a behavior, then Pet (A) or Slap (B)"
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_status_label)
 
-	_start_btn.text = "Start Run (Gamepad A)"
-	_start_btn.pressed.connect(_on_start_pressed)
-	vbox.add_child(_start_btn)
-	_start_btn.grab_focus()
+	GameState.start_new_run()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _sandbox == null:
+		return
 	if event.is_action_pressed("action_primary"):
-		_on_start_pressed()
+		_sandbox.handle_pet()
+	elif event.is_action_pressed("action_secondary"):
+		_sandbox.handle_slap()
+	elif event.is_action_pressed("action_special"):
+		_sandbox.handle_trigger_behavior()
 
-func _on_start_pressed() -> void:
-	GameState.start_new_run()
+func _on_action_feedback(points: int) -> void:
+	if points > 0:
+		GameState.add_score(points)
 	AudioManager.play_confirm()
-	_status_label.text = "Run active | Seed: %d | Score: %d" % [GameState.run_seed, GameState.score]
+
+func _on_status_updated(text: String) -> void:
+	_status_label.text = "%s | Score: %d" % [text, GameState.score]
