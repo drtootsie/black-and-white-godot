@@ -1,12 +1,20 @@
 extends Control
 
+const GameWorld3DScript = preload("res://scripts/game_world_3d.gd")
 const CreatureSandboxScript = preload("res://scripts/creature_sandbox.gd")
 
+var _world: Node3D = null
 var _sandbox: Node3D = null
 var _hud_label: Label = Label.new()
 var _status_label: Label = Label.new()
 
 func _ready() -> void:
+	_world = GameWorld3DScript.new()
+	_world.name = "GameWorld3D"
+	_world.status_updated.connect(_on_status_updated)
+	_world.action_feedback.connect(_on_action_feedback)
+	add_child(_world)
+
 	_sandbox = CreatureSandboxScript.new()
 	_sandbox.name = "CreatureSandbox"
 	_sandbox.status_updated.connect(_on_status_updated)
@@ -20,24 +28,28 @@ func _ready() -> void:
 	var vbox := VBoxContainer.new()
 	top_bar.add_child(vbox)
 
-	_hud_label.text = "Black & White Godot — Creature Companion | Left Stick/WASD: Move | A/Space: Pet | B/E: Slap | X/Q: Perform Behavior"
+	_hud_label.text = "Black & White Godot — God Hand & Creature | Left Stick/WASD: Move | A/Space: Grab/Pet | B/E: Throw/Slap | X/Q: Creature Behavior | RB/Shift: Turbo"
 	_hud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_hud_label)
 
-	_status_label.text = "Kibo is Neutral (0.00) | Press X/Q to trigger a behavior, then Pet (A) or Slap (B)"
+	_status_label.text = "Move cursor over Villager, Tree, Rock, Fish, or Grain (A/B) or train Kibo (X/Q)"
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vbox.add_child(_status_label)
 
 	GameState.start_new_run()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _sandbox == null:
-		return
 	if event.is_action_pressed("action_primary"):
-		_sandbox.handle_pet()
+		if _world != null:
+			_world.handle_primary_action()
+		if _sandbox != null:
+			_sandbox.handle_pet()
 	elif event.is_action_pressed("action_secondary"):
-		_sandbox.handle_slap()
-	elif event.is_action_pressed("action_special"):
+		if _world != null:
+			_world.handle_secondary_action()
+		if _sandbox != null:
+			_sandbox.handle_slap()
+	elif event.is_action_pressed("action_special") and _sandbox != null:
 		_sandbox.handle_trigger_behavior()
 
 func _on_action_feedback(points: int) -> void:
