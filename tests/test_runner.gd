@@ -1,5 +1,7 @@
 extends SceneTree
 
+const MiracleSystemScript = preload("res://scripts/miracle_system.gd")
+const TotemVillageScript = preload("res://scripts/totem_village.gd")
 const CreatureCompanionScript = preload("res://scripts/creature_companion.gd")
 const CreatureSandboxScript = preload("res://scripts/creature_sandbox.gd")
 const GrabbableEntityScript = preload("res://scripts/grabbable_entity.gd")
@@ -15,6 +17,11 @@ func _initialize() -> void:
 		"test_autoloads",
 		"test_input_actions",
 		"test_main_scene_instantiates",
+		"test_miracle_radial_wheel_selection",
+		"test_miracle_stick_gesture_recognition",
+		"test_miracle_casting_consumes_belief",
+		"test_totem_worship_generates_belief",
+		"test_totem_village_miracle_reaction",
 		"test_creature_initial_traits_and_alignment",
 		"test_creature_pet_reinforcement",
 		"test_creature_slap_reinforcement",
@@ -60,6 +67,60 @@ func test_main_scene_instantiates() -> bool:
 	root.add_child(inst)
 	assert_true(inst != null, "main.tscn instantiates")
 	inst.queue_free()
+	return true
+
+func test_miracle_radial_wheel_selection() -> bool:
+	var ms := MiracleSystemScript.new()
+	var m1: int = ms.select_by_stick(Vector2(1.0, 0.2))
+	var m2: int = ms.select_by_stick(Vector2(-1.0, -0.2))
+	assert_true(m1 != m2, "Radial wheel selects distinct miracles for opposite stick angles")
+	var cycled: int = ms.cycle_miracle(1)
+	assert_true(cycled != m2, "Cycle miracle advances radial wheel")
+	ms.free()
+	return true
+
+func test_miracle_stick_gesture_recognition() -> bool:
+	var ms := MiracleSystemScript.new()
+	ms.record_stick_vector(Vector2(0.0, -1.0)) # UP
+	ms.record_stick_vector(Vector2(1.0, 0.0))  # RIGHT -> HEAL
+	var matched: int = ms.match_gesture()
+	assert_true(matched == MiracleSystemScript.MiracleType.HEAL, "UP+RIGHT stick gesture matches HEAL")
+	ms.clear_gesture()
+	ms.record_stick_vector(Vector2(-1.0, 0.0)) # LEFT
+	ms.record_stick_vector(Vector2(1.0, 0.0))  # RIGHT -> LIGHTNING
+	assert_true(ms.match_gesture() == MiracleSystemScript.MiracleType.LIGHTNING, "LEFT+RIGHT stick gesture matches LIGHTNING")
+	ms.free()
+	return true
+
+func test_miracle_casting_consumes_belief() -> bool:
+	var ms := MiracleSystemScript.new()
+	var fail_res: Dictionary = ms.cast_miracle(MiracleSystemScript.MiracleType.LIGHTNING, 10.0)
+	assert_true(not bool(fail_res.get("cast", true)), "Cast fails when belief is insufficient")
+	var ok_res: Dictionary = ms.cast_miracle(MiracleSystemScript.MiracleType.HEAL, 50.0)
+	assert_true(bool(ok_res.get("cast", false)), "Cast succeeds when belief is sufficient")
+	assert_true(is_equal_approx(float(ok_res.get("remaining_belief", 0.0)), 35.0), "Cast deducts exact belief cost")
+	ms.free()
+	return true
+
+func test_totem_worship_generates_belief() -> bool:
+	var tv := TotemVillageScript.new()
+	var start_belief: float = tv.belief
+	tv.step_worship(2.0)
+	assert_true(tv.belief > start_belief, "Totem worship generates belief over time")
+	var before_pulse: float = tv.belief
+	tv.pulse_totem(0.5)
+	assert_true(tv.totem_height > 1.0 and tv.belief > before_pulse, "Pulsing totem raises height and grants belief")
+	tv.free()
+	return true
+
+func test_totem_village_miracle_reaction() -> bool:
+	var tv := TotemVillageScript.new()
+	root.add_child(tv)
+	tv.belief = 50.0
+	var res: Dictionary = tv.cast_selected_miracle(MiracleSystemScript.MiracleType.HEAL)
+	assert_true(bool(res.get("cast", false)), "TotemVillage casts HEAL miracle")
+	assert_true(tv.miracles_cast_count == 1 and tv.alignment > 0.0, "Casting HEAL increments count and shifts alignment positive")
+	tv.queue_free()
 	return true
 
 func test_creature_initial_traits_and_alignment() -> bool:
